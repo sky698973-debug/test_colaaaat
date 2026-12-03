@@ -5,7 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline'; connect-src wss://broker.hivemq.com:8884; img-src data:"/>
 <title>AquaSense — Solar Powered Irrigation Control</title>
-<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+(function(){
+  var urls=["https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js","https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js","https://cdnjs.cloudflare.com/ajax/libs/mqtt/5.10.1/mqtt.min.js"];
+  var i=0;
+  function tryNext(){ if(window.mqtt) return; if(i>=urls.length) return; var s=document.createElement("script"); s.src=urls[i++]; s.onload=function(){ if(window.mqtt && window.__mqttReady) window.__mqttReady(); }; s.onerror=tryNext; document.head.appendChild(s); }
+  window.__loadMQTT=tryNext; window.__mqttReady=null; tryNext();
+})();
+</script>
 <script>
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('keydown',e=>{if((e.ctrlKey&&(e.key==='u'||e.key==='U'||e.key==='s'||e.key==='S'))||e.key==='F12'){e.preventDefault();return false;}});
@@ -44,7 +51,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   <div class="card login-card">
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:22px">
       <div class="brand-mark">💧</div>
-      <div><h1 style="font-size:20px">AquaSense</h1><span style="font-size:10px;color:#94a3b8">v3.3 • REGISTER FIXED</span></div>
+      <div><h1 style="font-size:20px">AquaSense</h1><span style="font-size:10px;color:#94a3b8">v3.4 • MQTT FIXED</span></div>
     </div>
     <form id="loginForm">
       <div class="field"><label class="label" for="username">Username</label><input class="input" id="username" autocomplete="username" placeholder="Enter username" required></div>
@@ -310,7 +317,13 @@ function renderMasterSelect(){
 // ---------- MQTT ----------
 function setMqtt(text,cls){ const b=document.getElementById("mqttBadge"); b.textContent=text; b.className="badge "+cls; }
 function connectMQTT(){
-  if(typeof window.mqtt==="undefined"){ setMqtt("MQTT library unavailable","b-bad"); return; }
+  if(typeof window.mqtt==="undefined"){
+    setMqtt("Loading MQTT library... tap to retry","b-warn");
+    if(window.__loadMQTT) window.__loadMQTT();
+    window.__mqttReady=function(){ setMqtt("MQTT library loaded","b-ok"); connectMQTT(); };
+    setTimeout(function(){ if(typeof window.mqtt==="undefined") setMqtt("MQTT library unavailable - check internet, tap to retry","b-bad"); }, 6000);
+    return;
+  }
   if(mqttClient){ try{mqttClient.end(true)}catch(e){} } masters.clear();
   const visible=getVisiblePlaces();
   if(visible.length===0){ setMqtt("No places registered","b-neu"); return; }
@@ -341,7 +354,7 @@ function connectMQTT(){
   mqttClient.on("close",()=>setMqtt("MQTT Disconnected","b-bad"));
 }
 function sendCmd(cmd){
-  if(!mqttClient||!mqttClient.connected){ toast("MQTT is not connected.",false); return false; }
+  if(!mqttClient||!mqttClient.connected){ toast("MQTT not connected yet - tap the MQTT status badge to retry. Dashboard still opens without it.",false); return false; }
   const place=places.find(p=>p.masterId===selectedMaster); if(!place){ toast("No place selected.",false); return false; }
   try{ mqttClient.publish(topicCfg(place).cmd, JSON.stringify(cmd)); return true; }catch(e){ toast("Command failed.",false); return false; }
 }
