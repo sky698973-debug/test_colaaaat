@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://unpkg.com; style-src 'unsafe-inline'; connect-src wss://broker.hivemq.com:8884; img-src data:"/>
+<title>AquaSense — Solar Powered Irrigation Control</title>
+<script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('keydown',e=>{if((e.ctrlKey&&(e.key==='u'||e.key==='U'||e.key==='s'||e.key==='S'))||e.key==='F12'){e.preventDefault();return false;}});
+</script>
+<style>
+:root{--bg:#f8fafc;--card:#fff;--fg:#0f172a;--muted:#64748b;--border:#e2e8f0;--primary:#0f766e;--primary2:#0d9488;--success:#16a34a;--successBg:#dcfce7;--danger:#dc2626;--dangerBg:#fee2e2;--warning:#d97706;--warningBg:#fef3c7;--info:#2563eb;--infoBg:#dbeafe}
+*{box-sizing:border-box;margin:0;padding:0}body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:14px;line-height:1.5}
+button,input,select{font:inherit}.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:8px;padding:9px 14px;min-height:36px;cursor:pointer;border:1px solid transparent;font-weight:600;font-size:13px}.btn-p{background:var(--primary);color:#fff}.btn-p:hover{background:var(--primary2)}.btn-o{background:transparent;border-color:var(--border);color:var(--fg)}.btn-o:hover{background:#f1f5f9}.btn-s{background:#f1f5f9;border-color:var(--border)}.btn-sm{min-height:32px;padding:6px 11px;font-size:12px}.btn-danger{background:var(--danger);color:#fff}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,42,.05)}.input{width:100%;height:38px;padding:8px 12px;border-radius:8px;border:1px solid #cbd5e1;background:#fff;color:var(--fg)}.input::placeholder{color:var(--muted)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;border:1px solid transparent;white-space:nowrap}.b-ok{background:var(--successBg);color:#166534}.b-bad{background:var(--dangerBg);color:#991b1b}.b-warn{background:var(--warningBg);color:#92400e}.b-info{background:var(--infoBg);color:#1e40af}.b-neu{background:#f1f5f9;color:var(--muted)}
+.login-shell{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 18% 20%,rgba(13,148,136,.12),transparent 45%),radial-gradient(circle at 82% 80%,rgba(2,132,199,.12),transparent 45%),var(--bg)}
+.login-card{width:100%;max-width:420px;padding:32px}.field{margin-bottom:14px}.label{display:block;font-weight:600;font-size:13px;margin-bottom:6px}.hint{font-size:12px;color:var(--muted);margin-top:6px}.err{display:none;margin-top:14px;padding:10px 12px;border-radius:8px;background:var(--dangerBg);border:1px solid #fecaca;color:#991b1b;font-size:12px;font-weight:600}
+.topbar{position:sticky;top:0;z-index:40;background:#fff;border-bottom:1px solid var(--border)}.topbar-in{max-width:1440px;margin:auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.brand{display:flex;gap:10px;align-items:center;font-weight:800;font-size:17px}.brand-mark{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#0f766e,#0284c7);color:#fff;display:flex;align-items:center;justify-content:center}
+.nav{display:flex;gap:4px}.nav button{background:transparent;border:none;padding:7px 12px;border-radius:8px;font-weight:600;color:var(--muted);cursor:pointer}.nav button.active,.nav button:hover{background:#f1f5f9;color:var(--fg)}
+.main{max-width:1440px;margin:auto;padding:20px}.page{display:none}.page.active{display:block}
+.dash-head{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px}.dash-title{font-size:22px;font-weight:800;letter-spacing:-.02em}.meta{font-size:12px;color:var(--muted);margin-top:4px}
+.grid{display:grid;grid-template-columns:390px 1fr 1fr;gap:16px;margin-bottom:20px}.kpi{padding:18px 20px}.kpi-label{font-size:13px;color:var(--muted);font-weight:600}.kpi-val{font-family:ui-monospace,monospace;font-size:26px;font-weight:800;line-height:1.2}.kpi-sub{font-size:12px;color:var(--muted);margin-top:6px}
+.tank-wrap{display:flex;gap:16px;align-items:center}.tank{position:relative;width:140px;height:200px;border:2px solid #94a3b8;border-radius:14px;overflow:hidden;background:#f1f5f9;flex-shrink:0}.water{position:absolute;bottom:0;left:0;width:100%;background:linear-gradient(to bottom,#0284c7,#0369a1);transition:height .4s}.tank-pct{font-family:ui-monospace,monospace;font-size:30px;font-weight:800}
+.nodes{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}.node{padding:18px 20px;display:flex;flex-direction:column;gap:12px}.node-head{display:flex;justify-content:space-between;align-items:center}.node-title{font-size:16px;font-weight:800}
+.tele{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--border);border:1px solid var(--border);border-radius:8px;overflow:hidden}.tele>div{background:#fff;padding:9px 11px}.tele small{color:var(--muted);font-size:11px;display:block}.tele b{font-family:ui-monospace,monospace;font-size:13px}
+.switch{position:relative;width:48px;height:26px;border-radius:999px;border:1px solid #cbd5e1;background:#e2e8f0;cursor:pointer;flex-shrink:0}.switch i{position:absolute;top:2px;left:2px;width:20px;height:20px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:.18s}.switch[aria-checked="true"]{background:var(--success)}.switch[aria-checked="true"] i{transform:translateX(22px)}.switch:disabled{opacity:.45;cursor:not-allowed}
+.valve-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;background:#f8fafc;border:1px solid var(--border)}
+.admin-grid{display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.form-grid .full{grid-column:1/-1}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--border)}th{color:var(--muted);font-size:12px}
+.dialog{position:fixed;inset:0;z-index:80;background:rgba(9,9,11,.6);display:none;align-items:center;justify-content:center;padding:16px}.dialog.open{display:flex}.dialog-panel{width:100%;max-width:420px;padding:22px;background:#fff;border-radius:12px}
+.toast-region{position:fixed;bottom:18px;right:18px;z-index:90;display:flex;flex-direction:column;gap:8px;max-width:360px}.toast{padding:12px 14px;border-radius:8px;background:#fff;border:1px solid var(--border);box-shadow:0 10px 20px rgba(0,0,0,.15);font-size:13px;display:flex;justify-content:space-between;gap:10px}
+.empty{grid-column:1/-1;padding:36px;text-align:center;border:1px dashed #cbd5e1;border-radius:12px;background:#fff}.empty h3{margin-bottom:6px}.empty p{color:var(--muted);font-size:13px}
+.toolbar{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+@media(max-width:1080px){.grid{grid-template-columns:1fr}.admin-grid{grid-template-columns:1fr}.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="loginPage" class="login-shell">
+  <div class="card login-card">
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:22px">
+      <div class="brand-mark">💧</div>
+      <div><h1 style="font-size:20px">AquaSense</h1><p style="font-size:12px;color:var(--muted)">Solar Powered Irrigation Control</p></div>
+    </div>
+    <form id="loginForm">
+      <div class="field"><label class="label" for="username">Username</label><input class="input" id="username" autocomplete="username" placeholder="Enter username" required></div>
+      <div class="field"><label class="label" for="password">Password</label><input class="input" id="password" type="password" autocomplete="current-password" placeholder="Enter password" required></div>
+      <button class="btn btn-p" style="width:100%" type="submit">Sign in to Dashboard</button>
+      <div id="loginMessage" class="err"></div>
+      <p class="hint">Admin: <b>aquasense</b> / <b>irrigation2026</b><br>Customers use the username + password they registered with.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
+        <button class="btn btn-o" type="button" id="showRegisterBtn">Register New Farm</button>
+        <button class="btn btn-o" type="button" id="showVerifyBtn">Enter Phone PIN</button>
+      </div>
+      <p class="hint" style="margin-top:10px">New customer? Register your farm → enter the PIN sent to your phone → then you are approved automatically (if admin turned it on) or after admin approves you.</p>
+    </form>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="mainApp" style="display:none">
+  <header class="topbar"><div class="topbar-in">
+    <div style="display:flex;gap:20px;align-items:center">
+      <div class="brand"><span class="brand-mark">💧</span> AquaSense</div>
+      <nav class="nav">
+        <button type="button" data-page="homePage">Home</button>
+        <button type="button" data-page="dashboardPage" class="active">Dashboard</button>
+        <button type="button" data-page="adminPage" id="adminNavBtn" style="display:none">Admin · Register Places</button>
+        <button type="button" data-page="aboutPage">About</button>
+      </nav>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <span id="whoBadge" class="badge b-info"></span>
+      <select id="masterSelect" class="input" style="width:220px;height:36px"></select>
+      <span id="mqttBadge" class="badge b-bad">MQTT Disconnected</span>
+      <button id="logoutBtn" class="btn btn-o btn-sm" type="button">Logout</button>
+    </div>
+  </div></header>
+
+  <main class="main">
+    <section id="homePage" class="page">
+      <div class="card" style="padding:36px;margin-bottom:18px;background:linear-gradient(135deg,rgba(15,118,110,.09),rgba(2,132,199,.08))">
+        <h1 style="font-size:30px;max-width:24ch">Solar-Powered Smart Irrigation Management</h1>
+        <p style="color:var(--muted);margin-top:10px;max-width:68ch" id="homeSubtitle">AquaSense coordinates multi-master LoRa controllers, ultrasonic water storage monitoring, flow metering, and manual zone valve actuation.</p>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px">
+        <div class="card" style="padding:20px"><h2>Vision</h2><p style="color:var(--muted);font-size:13px">Intelligent, sustainable water distribution through real-time telemetry and deterministic control.</p></div>
+        <div class="card" style="padding:20px"><h2>Mission</h2><p style="color:var(--muted);font-size:13px">Reduce distribution losses, prevent dry-run pump faults, and give operators clear visibility across every master node.</p></div>
+        <div class="card" style="padding:20px"><h2>Control</h2><p style="color:var(--muted);font-size:13px">Valves and pump are switched manually. Nothing is switched automatically, except safety cut-offs in firmware.</p></div>
+      </div>
+    </section>
+
+    <section id="dashboardPage" class="page active">
+      <div class="dash-head">
+        <div><h1 class="dash-title" id="dashTitle">Irrigation Telemetry &amp; Control</h1><div class="meta">Place: <b id="activePlaceLabel">--</b> &nbsp;·&nbsp; Master: <b id="activeMasterLabel">--</b> &nbsp;·&nbsp; Topic: <b id="activeTopicLabel">--</b> &nbsp;·&nbsp; Last: <span id="lastUpdatedLabel">Never</span></div></div>
+        <div style="display:flex;gap:8px"><span id="masterBadge" class="badge b-neu">Master: no data yet</span></div>
+      </div>
+      <div id="alarmBar" style="display:none;padding:12px 16px;margin-bottom:16px;border-radius:12px;background:var(--warningBg);border:1px solid #fde68a;color:#92400e;font-weight:600;font-size:13px"><span id="alarmText"></span></div>
+
+      <div class="grid">
+        <div class="card kpi">
+          <div style="display:flex;justify-content:space-between"><div><div class="kpi-label">Water Storage Vessel</div><div style="font-weight:700">Real-Time Ultrasonic Level</div></div><span id="tankBadge" class="badge b-neu">No Data</span></div>
+          <div class="tank-wrap" style="margin-top:12px"><div class="tank"><div id="tankWater" class="water" style="height:0%"></div></div>
+          <div><div id="tankPct" class="tank-pct">-- %</div><div class="kpi-sub">Water storage fill</div><div style="font-size:12px;margin-top:10px">Height: <b id="waterLevelCm">--</b> cm<br>Sensor Dist: <b id="waterDistance">--</b> cm<br>Capacity: <b id="tankHeight">--</b></div></div></div>
+          <div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="badge b-info">In: <b id="tankInFlow">--</b></span><span class="badge b-warn">Out: <b id="tankOutFlow">--</b></span><span id="netBadge" class="badge b-neu">Idle</span></div>
+        </div>
+        <div class="card kpi"><div class="kpi-label">Master Flow Rate</div><div id="masterFlow" class="kpi-val">-- L/min</div><div class="kpi-sub">Into tank · Vol: <b id="masterTotal">--</b> L</div></div>
+        <div class="card kpi"><div class="kpi-label">Nodes Outflow Rate</div><div id="nodesFlow" class="kpi-val">-- L/min</div><div class="kpi-sub">Out of tank · Net: <b id="netFlow">--</b> L/min</div></div>
+        <div class="card kpi"><div style="display:flex;justify-content:space-between"><span class="kpi-label">Main Pump Control</span><span id="pumpBadge" class="badge b-bad">OFF</span></div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><div><div id="pumpHeadline" style="font-size:20px;font-weight:800">Standby</div><div class="kpi-sub">Manual switch control</div></div><button id="pumpSwitch" class="switch" role="switch" aria-checked="false" aria-label="Toggle pump"><i></i></button></div></div>
+        <div class="card kpi"><div class="kpi-label">Customer Nodes</div><div id="nodeCount" class="kpi-val">0</div><div class="kpi-sub"><span id="onlineCount">0 online</span> · <span id="placeNote"></span></div></div>
+      </div>
+
+      <div class="toolbar"><h2>Zone &amp; Customer Nodes</h2><input id="nodeSearch" class="input" style="width:220px;height:34px" placeholder="Search node ID..."></div>
+      <div id="nodesContainer" class="nodes"></div>
+    </section>
+
+    <!-- ADMIN ONLY -->
+    <section id="adminPage" class="page">
+      <h1 class="dash-title">Admin · Register Customer Places</h1>
+      <p class="meta" style="margin-bottom:12px">Only admin sees this page. Customers can now register themselves — you approve them, or turn on auto-approve after PIN.</p>
+      <div class="card" style="padding:14px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+        <div><b>Approval mode</b><div style="color:var(--muted);font-size:12px" id="approvalModeText"></div></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="autoApproveToggle"> Auto-approve after correct phone PIN <span class="badge b-info">ON = no admin click needed</span></label>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
+        <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><h2>⏳ Waiting For Approval</h2><span id="pendingCountBadge" class="badge b-warn">0 pending</span></div>
+        <div style="overflow:auto"><table><thead><tr><th>Farm / Customer</th><th>Phone</th><th>Master / Topic</th><th>Status</th><th></th></tr></thead><tbody id="pendingTable"></tbody></table></div>
+      </div>
+      <div class="admin-grid">
+        <div class="card" style="padding:20px">
+          <h2 style="margin-bottom:4px">Register New Customer Place</h2>
+          <p style="color:var(--muted);font-size:12px;margin-bottom:14px">Fill all fields. The customer logs in with the username + password you set here.</p>
+          <form id="registerForm">
+            <div class="form-grid">
+              <div class="field full"><label class="label">Customer / Place Name *</label><input class="input" id="regPlace" placeholder="e.g. Moses Farm - Kitale" required></div>
+              <div class="field"><label class="label">Customer Username *</label><input class="input" id="regUser" placeholder="e.g. moses" required></div>
+              <div class="field"><label class="label">Customer Password *</label><input class="input" id="regPass" placeholder="e.g. farm1234" required></div>
+              <div class="field"><label class="label">Master ID *</label><input class="input" id="regMaster" placeholder="e.g. KE001" required></div>
+              <div class="field"><label class="label">Live Topic *</label><input class="input" id="regTopic" placeholder="e.g. aquasense/KE001/live" required></div>
+              <div class="field full"><label class="label">Location / Notes (optional)</label><input class="input" id="regNotes" placeholder="e.g. Kitale, 2 acres"></div>
+            </div>
+            <div id="regError" class="err"></div>
+            <button class="btn btn-p" style="width:100%;margin-top:10px" type="submit">Register Customer Place</button>
+            <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" id="fillExampleBtn">Fill example</button>
+          </form>
+        </div>
+        <div class="card" style="padding:0;overflow:hidden">
+          <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center"><h2>Registered Customer Places</h2><span id="placeCountBadge" class="badge b-neu">0 places</span></div>
+          <div style="overflow:auto"><table><thead><tr><th>Place / Customer</th><th>Login</th><th>Master / Topic</th><th>Status</th><th></th></tr></thead><tbody id="placesTable"></tbody></table></div>
+          <p style="padding:14px 18px;color:var(--muted);font-size:12px">Tip: Click <b>View</b> to open that customer's dashboard as admin. Click <b>Reset Password</b> to change only that customer's password. Deleting removes that login, not your admin login.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="aboutPage" class="page">
+      <div class="card" style="padding:32px"><h1>About AquaSense</h1><p style="color:var(--muted);margin-top:8px">A smart water distribution platform using ultrasonic tank sensing, flow metering, long-range LoRa nodes, and MQTT telemetry.</p></div>
+    </section>
+  </main>
+  <footer style="max-width:1440px;margin:20px auto;padding:16px 20px;border-top:1px solid var(--border);display:flex;justify-content:space-between;color:var(--muted);font-size:12px"><span>AquaSense Solar Powered Irrigation System</span><span>LoRa · MQTT Telemetry · Multi-Master Control</span></footer>
+</div>
+
+<!-- CUSTOMER SELF-REGISTRATION -->
+<div id="registerDialog" class="dialog"><div class="dialog-panel" style="max-width:520px;max-height:92vh;overflow:auto">
+  <h2>Register Your Farm</h2><p style="color:var(--muted);font-size:13px;margin:8px 0 14px">Create your own account. You will get a PIN on your phone to verify it.</p>
+  <form id="customerRegisterForm">
+    <div class="form-grid">
+      <div class="field full"><label class="label">Farm / Place Name *</label><input class="input" id="crPlace" placeholder="e.g. Moses Farm - Kitale" required></div>
+      <div class="field"><label class="label">Your Username *</label><input class="input" id="crUser" placeholder="e.g. moses" required></div>
+      <div class="field"><label class="label">Create Password *</label><input class="input" id="crPass" type="password" placeholder="Choose a password" required></div>
+      <div class="field full"><label class="label">Phone Number *</label><input class="input" id="crPhone" placeholder="e.g. +254712345678" required></div>
+      <div class="field"><label class="label">Master ID *</label><input class="input" id="crMaster" placeholder="e.g. KE001" required></div>
+      <div class="field"><label class="label">Live Topic *</label><input class="input" id="crTopic" placeholder="e.g. aquasense/KE001/live" required></div>
+      <div class="field full"><label class="label">Location / Notes</label><input class="input" id="crNotes" placeholder="e.g. Kitale, 2 acres"></div>
+    </div>
+    <div id="crError" class="err"></div>
+    <button class="btn btn-p" style="width:100%;margin-top:10px" type="submit">Register & Send PIN to My Phone</button>
+    <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" onclick="document.getElementById('registerDialog').classList.remove('open')">Cancel</button>
+  </form>
+</div></div>
+
+<!-- PIN VERIFICATION -->
+<div id="pinDialog" class="dialog"><div class="dialog-panel">
+  <h2>Enter Phone PIN</h2><p style="color:var(--muted);font-size:13px;margin:8px 0 14px" id="pinDesc">We sent a 6-digit PIN to your phone. Enter it to verify your number.</p>
+  <label class="label">Username</label><input class="input" id="pinUser" placeholder="Your registered username" style="margin-bottom:10px">
+  <label class="label">6-Digit PIN</label><input class="input" id="pinCode" inputmode="numeric" maxlength="6" placeholder="e.g. 123456" style="letter-spacing:6px;font-size:20px;text-align:center">
+  <div id="pinError" class="err"></div>
+  <div id="pinSuccess" style="display:none;padding:10px 12px;border-radius:8px;background:var(--successBg);color:#166534;font-size:13px;font-weight:600;margin-top:12px"></div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
+    <button class="btn btn-o" type="button" id="resendPinBtn">Resend PIN</button>
+    <button class="btn btn-p" type="button" id="verifyPinBtn">Verify PIN</button>
+  </div>
+  <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" onclick="document.getElementById('pinDialog').classList.remove('open')">Close</button>
+  <p class="hint" id="pinDemoHint" style="margin-top:10px"></p>
+</div></div>
+
+<div id="confirmDialog" class="dialog"><div class="dialog-panel"><h2 id="confirmTitle">Confirm</h2><p id="confirmDesc" style="color:var(--muted);font-size:13px;margin:8px 0 18px"></p><div style="display:flex;justify-content:flex-end;gap:8px"><button id="confirmCancel" class="btn btn-o" type="button">Cancel</button><button id="confirmOk" class="btn btn-p" type="button">Confirm</button></div></div></div>
+<div id="toastRegion" class="toast-region"></div>
+
+<script>
+(function(){
+"use strict";
+const MQTT_BROKER="wss://broker.hivemq.com:8884/mqtt";
+const PLACES_KEY="aquasense_places_v2"; const SETTINGS_KEY="aquasense_settings_v1"; let settings={autoApproveAfterPin:true}; try{ settings=Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")); }catch(e){} function saveSettings(){ try{localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));}catch(e){} }
+function sendPinToPhone(phone, pin, username){ /* REAL SMS PLUG-IN: replace this with Africa's Talking / Twilio / Vonage API call from your backend. This demo stores the PIN and shows it to the admin + in the PIN dialog for testing because GitHub Pages has no server to send SMS. */ console.log("PIN for "+username+" to "+phone+": "+pin); return true; }
+function genPin(){ return String(Math.floor(100000 + Math.random()*900000)); } const SESSION_KEY="aquasense_auth_v2";
+const ADMIN_USER="aquasense", ADMIN_PASS="irrigation2026";
+const NODE_RE=/^[A-Za-z0-9_-]{1,8}$/, MASTER_RE=/^[A-Za-z0-9_-]{1,32}$/;
+let places=[], masters=new Map(), selectedMaster=null, currentUser=null, mqttClient=null, mqttConnected=false, pending=new Map(), searchQ="", confirmCb=null;
+
+// ---------- STORAGE ----------
+function loadPlaces(){ try{ places=JSON.parse(localStorage.getItem(PLACES_KEY)||"[]"); }catch(e){places=[]} if(!Array.isArray(places)) places=[]; }
+function savePlaces(){ try{localStorage.setItem(PLACES_KEY,JSON.stringify(places))}catch(e){} }
+function topicCfg(p){ const base=p.liveTopic.endsWith("/live")?p.liveTopic.slice(0,-5):p.liveTopic; return {live:p.liveTopic, cmd:base+"/cmd", status:base+"/status"}; }
+function getVisiblePlaces(){ if(!currentUser) return []; if(currentUser.role==="admin") return places.filter(p=>p.status==="approved"||!p.status); return places.filter(p=>p.username===currentUser.username && (p.status==="approved"||!p.status)); }
+function statusLabel(p){ if(p.status==="pending_pin") return "Waiting: phone PIN not verified"; if(p.status==="pending_admin") return "Waiting: admin approval"; if(p.status==="rejected") return "Rejected"; return "Approved"; }
+function getPlaceByMaster(m){ return places.find(p=>p.masterId===m); }
+
+// ---------- HELPERS ----------
+function el(t,c,txt){const n=document.createElement(t); if(c)n.className=c; if(txt!==undefined)n.textContent=String(txt); return n}
+function fmt(v,d){ if(v===null||v===undefined||v==="")return "--"; const n=Number(v); return isFinite(n)?n.toFixed(d):"--"; }
+function pick(o,keys){ if(!o)return undefined; for(const k of keys){ if(o[k]!==undefined) return o[k]; } return undefined; }
+function toast(msg,ok){ const r=document.getElementById("toastRegion"); const t=el("div","toast",msg); if(ok===false)t.style.borderColor="#fecaca"; if(ok===true)t.style.borderColor="#bbf7d0"; const b=el("button","btn btn-s btn-sm","Dismiss"); b.onclick=()=>t.remove(); t.appendChild(b); r.appendChild(t); setTimeout(()=>t.remove(),4500); }
+function openConfirm(title,desc,cb){ document.getElementById("confirmTitle").textContent=title; document.getElementById("confirmDesc").textContent=desc; confirmCb=cb; document.getElementById("confirmDialog").classList.add("open"); }
+function closeConfirm(){ document.getElementById("confirmDialog").classList.remove("open"); confirmCb=null; }
+document.getElementById("confirmCancel").onclick=closeConfirm;
+document.getElementById("confirmOk").onclick=()=>{const cb=confirmCb; closeConfirm(); if(cb)cb();};
+
+// ---------- AUTH ----------
+function showLoginErr(m){ const e=document.getElementById("loginMessage"); e.textContent=m; e.style.display="block"; }
+function doLogin(u,p){
+  u=(u||"").trim(); p=p||"";
+  if(u===ADMIN_USER && p===ADMIN_PASS){ currentUser={username:u,role:"admin",placeName:"All Places"}; }
+  else{
+    const place=places.find(x=>x.username===u);
+    if(!place || place.password!==p) return false;
+    if(place.status==="pending_pin"){ showLoginErr("Your phone is not verified yet. Click 'Enter Phone PIN' and enter the PIN sent to "+(place.phone||"your phone")+"."); return "blocked"; }
+    if(place.status==="pending_admin"){ showLoginErr("Your farm is registered and phone verified. Waiting for admin approval. Please try again later."); return "blocked"; }
+    if(place.status==="rejected"){ showLoginErr("Your registration was rejected by admin. Contact admin."); return "blocked"; }
+    currentUser={username:u,role:"customer",placeName:place.placeName,masterId:place.masterId};
+  }
+  try{ localStorage.setItem(SESSION_KEY,JSON.stringify({username:currentUser.username,role:currentUser.role,exp:Date.now()+7*24*3600*1000})); }catch(e){}
+  return true;
+}
+function restoreSession(){
+  try{ const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); if(!s||s.exp<Date.now()) return false;
+    if(s.username===ADMIN_USER) currentUser={username:s.username,role:"admin",placeName:"All Places"};
+    else{ const pl=places.find(x=>x.username===s.username); if(!pl) return false; currentUser={username:s.username,role:"customer",placeName:pl.placeName,masterId:pl.masterId}; }
+    return true;
+  }catch(e){return false}
+}
+function showApp(){
+  document.getElementById("loginPage").style.display="none"; document.getElementById("mainApp").style.display="block";
+  const isAdmin=currentUser.role==="admin";
+  document.getElementById("adminNavBtn").style.display=isAdmin?"block":"none";
+  document.getElementById("whoBadge").textContent=isAdmin?"ADMIN · "+currentUser.username:"CUSTOMER · "+currentUser.placeName;
+  // Customer: lock to own master. Admin: first place or all.
+  if(!isAdmin){ selectedMaster=currentUser.masterId; } else { if(!selectedMaster || !places.find(p=>p.masterId===selectedMaster)) selectedMaster=places[0]?.masterId||null; }
+  renderMasterSelect(); renderPlacesTable(); renderPendingTable(); showPage("dashboardPage"); connectMQTT(); renderView();
+}
+function logout(){
+  try{localStorage.removeItem(SESSION_KEY)}catch(e){}
+  if(mqttClient){try{mqttClient.end(true)}catch(e){}} mqttClient=null; masters.clear(); currentUser=null; selectedMaster=null;
+  document.getElementById("mainApp").style.display="none"; document.getElementById("loginPage").style.display="flex";
+  document.getElementById("username").value=""; document.getElementById("password").value="";
+}
+function showPage(id){ document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id)); document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===id)); }
+
+// ---------- ADMIN REGISTER ----------
+function registerPlace(e){
+  e.preventDefault();
+  const placeName=document.getElementById("regPlace").value.trim();
+  const username=document.getElementById("regUser").value.trim();
+  const password=document.getElementById("regPass").value;
+  const masterId=document.getElementById("regMaster").value.trim();
+  const liveTopic=document.getElementById("regTopic").value.trim();
+  const notes=document.getElementById("regNotes").value.trim();
+  const err=document.getElementById("regError");
+  const fail=m=>{err.textContent=m; err.style.display="block";};
+  err.style.display="none";
+  if(!placeName||!username||!password||!masterId||!liveTopic) return fail("Please fill all * fields.");
+  if(username===ADMIN_USER) return fail("That username is reserved for admin. Choose another customer username.");
+  if(!MASTER_RE.test(masterId)) return fail("Master ID: 1-32 letters, numbers, _ or -.");
+  if(liveTopic.includes("+")||liveTopic.includes("#")||liveTopic.startsWith("/")||liveTopic.endsWith("/")) return fail("Live topic must be a 1:1 path without + or #.");
+  if(places.some(p=>p.username.toLowerCase()===username.toLowerCase())) return fail("Username '"+username+"' already exists. Choose another.");
+  if(places.some(p=>p.masterId===masterId)) return fail("Master '"+masterId+"' is already registered. Use a different Master ID.");
+  if(places.some(p=>p.liveTopic===liveTopic)) return fail("Topic '"+liveTopic+"' is already used by another place.");
+  places.push({id:Date.now().toString(36),placeName,username,password,masterId,liveTopic,notes,createdAt:new Date().toISOString(),status:"approved",phone:"",pinVerified:true,approvedBy:"admin"});
+  savePlaces(); renderMasterSelect(); renderPlacesTable(); renderPendingTable();
+  document.getElementById("registerForm").reset();
+  toast("Registered '"+placeName+"' — customer can now log in with "+username, true);
+}
+function renderPendingTable(){
+  const tb=document.getElementById("pendingTable"); if(!tb) return; tb.innerHTML="";
+  const pend=places.filter(p=>p.status==="pending_pin"||p.status==="pending_admin");
+  document.getElementById("pendingCountBadge").textContent=pend.length+" pending";
+  document.getElementById("approvalModeText").textContent=settings.autoApproveAfterPin ? "Auto-approve is ON: correct PIN = instant access, no admin click needed." : "Auto-approve is OFF: correct PIN → waits here for admin to Approve.";
+  const tgl=document.getElementById("autoApproveToggle"); if(tgl) tgl.checked=!!settings.autoApproveAfterPin;
+  if(pend.length===0){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=5; td.textContent="No pending registrations."; td.style.color="var(--muted)"; tr.appendChild(td); tb.appendChild(tr); return; }
+  pend.forEach(p=>{
+    const tr=document.createElement("tr");
+    const c1=el("td"); c1.innerHTML="<b>"+escapeHtml(p.placeName)+"</b><br><span style='color:var(--muted);font-size:12px'>@"+escapeHtml(p.username)+"</span>"; tr.appendChild(c1);
+    const c2=el("td"); c2.innerHTML="<b>"+escapeHtml(p.phone||"--")+"</b><br><span style='color:var(--muted);font-size:11px'>PIN verified: "+(p.pinVerified?"Yes":"No")+"</span>"; tr.appendChild(c2);
+    const c3=el("td"); c3.innerHTML="<b>"+escapeHtml(p.masterId)+"</b><br><span style='color:var(--muted);font-size:11px'>"+escapeHtml(p.liveTopic)+"</span>"; tr.appendChild(c3);
+    const c4=el("td"); c4.appendChild(el("span","badge "+(p.status==="pending_pin"?"b-warn":"b-info"), statusLabel(p))); tr.appendChild(c4);
+    const c5=el("td"); c5.style.whiteSpace="nowrap";
+    const ap=el("button","btn btn-p btn-sm","Approve"); ap.disabled=p.status==="pending_pin"; ap.title=p.status==="pending_pin"?"Customer must verify PIN first":"Approve this farm"; ap.onclick=()=>{ p.status="approved"; savePlaces(); renderMasterSelect(); renderPlacesTable(); renderPendingTable(); toast("Approved '"+p.placeName+"' — they can now log in.",true); };
+    const rj=el("button","btn btn-danger btn-sm","Reject"); rj.onclick=()=>{ openConfirm("Reject this farm?","Reject '"+p.placeName+"' (@"+p.username+")? They will not be able to log in.",()=>{ p.status="rejected"; savePlaces(); renderPendingTable(); renderPlacesTable(); toast("Rejected '"+p.placeName+"'."); }); };
+    const showPin=el("button","btn btn-o btn-sm","Show PIN"); showPin.onclick=()=>{ alert("Demo PIN for "+p.username+" ("+p.phone+"):\n\n"+(p.pin||"—")+"\n\nIn production this is sent by SMS only, not shown here."); };
+    c5.append(ap,rj,showPin); tr.appendChild(c5); tb.appendChild(tr);
+  });
+}
+function customerRegister(e){
+  e.preventDefault();
+  const placeName=document.getElementById("crPlace").value.trim(), username=document.getElementById("crUser").value.trim(), password=document.getElementById("crPass").value, phone=document.getElementById("crPhone").value.trim(), masterId=document.getElementById("crMaster").value.trim(), liveTopic=document.getElementById("crTopic").value.trim(), notes=document.getElementById("crNotes").value.trim();
+  const err=document.getElementById("crError"); const fail=m=>{err.textContent=m; err.style.display="block";}; err.style.display="none";
+  if(!placeName||!username||!password||!phone||!masterId||!liveTopic) return fail("Please fill all * fields.");
+  if(username===ADMIN_USER) return fail("That username is reserved for admin.");
+  if(!MASTER_RE.test(masterId)) return fail("Master ID: 1-32 letters, numbers, _ or -.");
+  if(!/^\+?[0-9\s-]{9,15}$/.test(phone)) return fail("Enter a valid phone number, e.g. +254712345678");
+  if(places.some(p=>p.username.toLowerCase()===username.toLowerCase())) return fail("Username '"+username+"' already exists.");
+  if(places.some(p=>p.masterId===masterId)) return fail("Master '"+masterId+"' is already registered.");
+  if(places.some(p=>p.liveTopic===liveTopic)) return fail("Topic '"+liveTopic+"' is already used.");
+  const pin=genPin();
+  places.push({id:Date.now().toString(36),placeName,username,password,phone,masterId,liveTopic,notes,createdAt:new Date().toISOString(),status:"pending_pin",pin, pinVerified:false});
+  savePlaces(); renderPendingTable(); sendPinToPhone(phone,pin,username);
+  document.getElementById("customerRegisterForm").reset(); document.getElementById("registerDialog").classList.remove("open");
+  document.getElementById("pinUser").value=username; document.getElementById("pinDesc").textContent="We sent a 6-digit PIN to "+phone+". Enter it to verify your number.";
+  document.getElementById("pinDemoHint").textContent="DEMO MODE (no real SMS yet): your PIN is "+pin+" — in production it comes only by SMS. Admin can also see it in Pending → Show PIN.";
+  document.getElementById("pinError").style.display="none"; document.getElementById("pinSuccess").style.display="none";
+  document.getElementById("pinDialog").classList.add("open");
+  toast("Registered! PIN sent to "+phone);
+}
+function verifyPin(){
+  const username=document.getElementById("pinUser").value.trim(), code=document.getElementById("pinCode").value.trim();
+  const err=document.getElementById("pinError"), ok=document.getElementById("pinSuccess"); err.style.display="none"; ok.style.display="none";
+  const p=places.find(x=>x.username===username); if(!p) return (err.textContent="No registration found for that username.", err.style.display="block");
+  if(p.status==="approved") return (ok.textContent="Already approved — you can log in now.", ok.style.display="block");
+  if(p.status==="rejected") return (err.textContent="This registration was rejected by admin.", err.style.display="block");
+  if(code!==p.pin) return (err.textContent="Wrong PIN. Check the SMS and try again, or tap Resend PIN.", err.style.display="block");
+  p.pinVerified=true; p.pin=""; // clear after use
+  if(settings.autoApproveAfterPin){ p.status="approved"; savePlaces(); renderPendingTable(); renderPlacesTable(); renderMasterSelect(); ok.textContent="✅ Phone verified + AUTO-APPROVED! You can now log in with your username and password."; }
+  else { p.status="pending_admin"; savePlaces(); renderPendingTable(); ok.textContent="✅ Phone verified! Now waiting for admin approval. Try logging in after admin approves you."; }
+  ok.style.display="block"; toast("Phone verified.",true);
+}
+function resendPin(){
+  const username=document.getElementById("pinUser").value.trim(); const p=places.find(x=>x.username===username);
+  const err=document.getElementById("pinError"); err.style.display="none";
+  if(!p) return (err.textContent="Enter your registered username first.", err.style.display="block");
+  if(p.status==="approved") return (err.textContent="Already approved — just log in.", err.style.display="block");
+  const pin=genPin(); p.pin=pin; p.pinVerified=false; if(p.status==="pending_admin") p.status="pending_pin"; savePlaces(); renderPendingTable(); sendPinToPhone(p.phone,pin,p.username);
+  document.getElementById("pinDemoHint").textContent="DEMO MODE: new PIN is "+pin;
+  toast("New PIN sent to "+(p.phone||"your phone"));
+}
+function renderPlacesTable(){
+  const tbody=document.getElementById("placesTable"); tbody.innerHTML="";
+  document.getElementById("placeCountBadge").textContent=places.length+" places";
+  const approved=places.filter(p=>p.status==="approved"||!p.status);
+  document.getElementById("placeCountBadge").textContent=approved.length+" places";
+  if(approved.length===0){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=5; td.textContent="No customer places yet. Register the first place on the left."; td.style.color="var(--muted)"; tr.appendChild(td); tbody.appendChild(tr); return; }
+  approved.forEach(p=>{
+    const tr=document.createElement("tr");
+    const rec=masters.get(p.masterId); const online=rec && rec.lastAt && (Date.now()-rec.lastAt)<10000 && !rec.offline;
+    tr.innerHTML="";
+    const c1=el("td"); c1.innerHTML="<b>"+escapeHtml(p.placeName)+"</b><br><span style='color:var(--muted);font-size:12px'>"+escapeHtml(p.notes||"")+"</span>"; tr.appendChild(c1);
+    const c2=el("td"); c2.innerHTML="<b>"+escapeHtml(p.username)+"</b><br><span style='color:var(--muted);font-size:12px'>Pass: ••••••</span>"; tr.appendChild(c2);
+    const c3=el("td"); c3.innerHTML="<b>"+escapeHtml(p.masterId)+"</b><br><span style='color:var(--muted);font-size:11px'>"+escapeHtml(p.liveTopic)+"</span>"; tr.appendChild(c3);
+    const c4=el("td"); const b=el("span","badge "+(online?"b-ok":"b-neu"), online?"Live":"No data"); c4.appendChild(b); tr.appendChild(c4);
+    const c5=el("td"); c5.style.whiteSpace="nowrap";
+    const view=el("button","btn btn-s btn-sm","View"); view.onclick=()=>{ selectedMaster=p.masterId; renderMasterSelect(); showPage("dashboardPage"); renderView(); };
+    const pw=el("button","btn btn-o btn-sm","Reset Password"); pw.onclick=()=>{ const np=prompt("New password for "+p.username+" (place: "+p.placeName+")",""); if(np===null) return; if(!np.trim()){toast("Password not changed.",false); return;} p.password=np.trim(); savePlaces(); toast("Password updated for "+p.username,true); };
+    const del=el("button","btn btn-danger btn-sm","Delete"); del.onclick=()=>{ openConfirm("Delete this place?","Remove '"+p.placeName+"' and login '"+p.username+"'? This cannot be undone.",()=>{ places=places.filter(x=>x.id!==p.id); savePlaces(); if(selectedMaster===p.masterId) selectedMaster=places[0]?.masterId||null; renderMasterSelect(); renderPlacesTable(); renderPendingTable(); renderView(); toast("Deleted '"+p.placeName+"'."); }); };
+    c5.append(view,pw,del); tr.appendChild(c5); tbody.appendChild(tr);
+  });
+}
+function escapeHtml(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ---------- MASTER SELECT ----------
+function renderMasterSelect(){
+  const sel=document.getElementById("masterSelect"); sel.innerHTML="";
+  const visible=getVisiblePlaces();
+  if(visible.length===0){ const o=el("option",null,"No places registered yet"); sel.appendChild(o); sel.disabled=true; return; }
+  sel.disabled=false;
+  visible.forEach(p=>{ const o=el("option",null,p.placeName+" — "+p.masterId); o.value=p.masterId; if(p.masterId===selectedMaster) o.selected=true; sel.appendChild(o); });
+  // Customer must not be able to switch - keep select disabled for customer (still shows own place)
+  if(currentUser && currentUser.role==="customer"){ sel.disabled=true; sel.title="Customers can only see their own place"; }
+  else sel.disabled=false;
+}
+
+// ---------- MQTT ----------
+function setMqtt(text,cls){ const b=document.getElementById("mqttBadge"); b.textContent=text; b.className="badge "+cls; }
+function connectMQTT(){
+  if(typeof window.mqtt==="undefined"){ setMqtt("MQTT library unavailable","b-bad"); return; }
+  if(mqttClient){ try{mqttClient.end(true)}catch(e){} } masters.clear();
+  const visible=getVisiblePlaces();
+  if(visible.length===0){ setMqtt("No places registered","b-neu"); return; }
+  setMqtt("Connecting...","b-warn");
+  mqttClient=window.mqtt.connect(MQTT_BROKER,{clientId:"AquaSenseWeb_"+Math.random().toString(16).slice(2,10),clean:true,connectTimeout:10000,reconnectPeriod:5000});
+  mqttClient.on("connect",()=>{ setMqtt("MQTT Connected","b-ok"); const topics=[]; visible.forEach(p=>{ const c=topicCfg(p); topics.push(c.live,c.status); }); mqttClient.subscribe(topics); renderView(); });
+  mqttClient.on("message",(topic,msg)=>{
+    const str=msg.toString();
+    const place=visible.find(p=>{ const c=topicCfg(p); return c.live===topic||c.status===topic; });
+    if(!place) return;
+    const cfg=topicCfg(place);
+    if(topic===cfg.status){ const rec=masters.get(place.masterId)||{data:null,lastAt:0,offline:false}; rec.offline=str.trim().toLowerCase()==="offline"; masters.set(place.masterId,rec); renderView(); return; }
+    let parsed; try{ parsed=JSON.parse(str.replace(/\bNaN\b/g,"null")); }catch(e){return}
+    if(!parsed||typeof parsed!=="object") return;
+    let data=parsed.data||parsed.telemetry||parsed; if(typeof data!=="object") return;
+    data=Object.assign({},data); data.masterId=place.masterId;
+    if(!Array.isArray(data.nodes)){ const looks=data.id!==undefined; data.nodes=looks?[Object.assign({},data,{id:data.id})]:[]; }
+    const uniq=new Map();
+    data.nodes.forEach(n=>{ if(!n||typeof n!=="object")return; const id=String(n.id??n.nodeId??n.slaveId??"").trim(); if(!NODE_RE.test(id))return; n.id=id; uniq.set(id,n); });
+    data.nodes=[...uniq.values()];
+    const prev=masters.get(place.masterId)||{data:null,lastAt:0,offline:false};
+    masters.set(place.masterId,{data:Object.assign({},prev.data||{},data),lastAt:Date.now(),dataTs:Number(data.ts)||0,offline:false});
+    renderView();
+  });
+  mqttClient.on("reconnect",()=>setMqtt("Reconnecting...","b-warn"));
+  mqttClient.on("offline",()=>setMqtt("MQTT Offline","b-bad"));
+  mqttClient.on("error",()=>setMqtt("MQTT Error","b-bad"));
+  mqttClient.on("close",()=>setMqtt("MQTT Disconnected","b-bad"));
+}
+function sendCmd(cmd){
+  if(!mqttClient||!mqttClient.connected){ toast("MQTT is not connected.",false); return false; }
+  const place=places.find(p=>p.masterId===selectedMaster); if(!place){ toast("No place selected.",false); return false; }
+  try{ mqttClient.publish(topicCfg(place).cmd, JSON.stringify(cmd)); return true; }catch(e){ toast("Command failed.",false); return false; }
+}
+
+// ---------- RENDER DASHBOARD ----------
+function renderView(){
+  const place=places.find(p=>p.masterId===selectedMaster);
+  document.getElementById("activePlaceLabel").textContent=place?place.placeName:"--";
+  document.getElementById("activeMasterLabel").textContent=selectedMaster||"--";
+  document.getElementById("activeTopicLabel").textContent=place?place.liveTopic:"--";
+  document.getElementById("placeNote").textContent=place?place.placeName:"";
+  document.getElementById("dashTitle").textContent=place?place.placeName+" — Dashboard":"Irrigation Telemetry & Control";
+  document.getElementById("homeSubtitle").textContent=place?("Showing live telemetry for "+place.placeName+"."):"AquaSense coordinates multi-master LoRa controllers, ultrasonic water storage monitoring, flow metering, and manual zone valve actuation.";
+  const rec=selectedMaster?masters.get(selectedMaster):null; const data=rec?.data;
+  const mb=document.getElementById("masterBadge");
+  if(!rec||!rec.lastAt){ mb.textContent="Master: no data yet"; mb.className="badge b-neu"; }
+  else if(rec.offline){ mb.textContent="Master: OFFLINE"; mb.className="badge b-bad"; }
+  else if(Date.now()-rec.lastAt<=10000){ mb.textContent="Master: live"; mb.className="badge b-ok"; }
+  else{ mb.textContent="Master: stale"; mb.className="badge b-warn"; }
+  document.getElementById("lastUpdatedLabel").textContent=rec?.lastAt?new Date(rec.lastAt).toLocaleTimeString():"Never";
+  if(!data){ ["waterDistance","waterLevelCm","tankHeight"].forEach(id=>document.getElementById(id).textContent="--"); document.getElementById("tankPct").textContent="-- %"; document.getElementById("tankWater").style.height="0%"; document.getElementById("masterFlow").textContent="-- L/min"; document.getElementById("masterTotal").textContent="--"; document.getElementById("nodesFlow").textContent="-- L/min"; document.getElementById("netFlow").textContent="--"; document.getElementById("tankInFlow").textContent="--"; document.getElementById("tankOutFlow").textContent="--"; updatePump("OFF"); renderNodes([]); return; }
+  const dist=pick(data,["waterDistance","distance"]), lvlCm=pick(data,["waterLevelCm","waterLevelHeight"]), lvlPct=pick(data,["waterLevelPercent","tank_level_percent"]), tankH=pick(data,["tankHeight","tankHeightCm"]), mFlow=pick(data,["masterFlow","flow_rate"]), mTotal=pick(data,["masterTotal","volume_total"]);
+  document.getElementById("waterDistance").textContent=fmt(dist,1); document.getElementById("waterLevelCm").textContent=fmt(lvlCm,1); document.getElementById("tankHeight").textContent=tankH!=null?Number(tankH).toFixed(0)+" cm":"--";
+  const pct=Number(lvlPct); const hasPct=isFinite(pct);
+  document.getElementById("tankPct").textContent=hasPct?pct.toFixed(1)+" %":"-- %";
+  document.getElementById("tankWater").style.height=hasPct?Math.max(0,Math.min(100,pct))+"%":"0%";
+  const tb=document.getElementById("tankBadge"); if(data.tankSensorOk===false){tb.textContent="Sensor Fault"; tb.className="badge b-bad";} else if(!hasPct){tb.textContent="No Data"; tb.className="badge b-neu";} else if(pct<20){tb.textContent="Low Level"; tb.className="badge b-warn";} else if(pct>80){tb.textContent="High Level"; tb.className="badge b-ok";} else {tb.textContent="Normal"; tb.className="badge b-info";}
+  document.getElementById("masterFlow").textContent=fmt(mFlow,2)+" L/min"; document.getElementById("masterTotal").textContent=fmt(mTotal,2);
+  const nodes=Array.isArray(data.nodes)?data.nodes:[];
+  let outSum=0, hasOut=false; nodes.forEach(n=>{ const on=n.online===true||n.online===1||String(n.online).toLowerCase()==="true"; if(!on) return; const f=Number(pick(n,["flow","flow_rate"])); if(isFinite(f)&&f>=0){outSum+=f; hasOut=true;} });
+  const onlineN=nodes.filter(n=>n.online===true||n.online===1||String(n.online).toLowerCase()==="true").length;
+  document.getElementById("nodesFlow").textContent=onlineN===0?"0.00 L/min":(hasOut?outSum.toFixed(2)+" L/min":"-- L/min");
+  const mNum=Number(mFlow); const net=isFinite(mNum)&&hasOut?mNum-outSum:NaN;
+  document.getElementById("netFlow").textContent=isFinite(net)?net.toFixed(2):"--";
+  document.getElementById("tankInFlow").textContent=isFinite(mNum)?mNum.toFixed(2)+" L/m":"--";
+  document.getElementById("tankOutFlow").textContent=hasOut?outSum.toFixed(2)+" L/m":"--";
+  const nb=document.getElementById("netBadge"); if(!isFinite(net)){nb.textContent="No Data"; nb.className="badge b-neu";} else if(net>0.05){nb.textContent="↑ Filling"; nb.className="badge b-ok";} else if(net<-0.05){nb.textContent="↓ Draining"; nb.className="badge b-warn";} else {nb.textContent="⇄ Balanced"; nb.className="badge b-info";}
+  const fault=data.pumpFault?String(data.pumpFault):""; const alarm=document.getElementById("alarmBar"); if(fault||data.tankSensorOk===false){ alarm.style.display="block"; document.getElementById("alarmText").textContent=[fault, data.tankSensorOk===false?"Tank sensor error: water level unknown":""].filter(Boolean).join(" · "); } else alarm.style.display="none";
+  updatePump(String(pick(data,["pumpState","pump_relay","pump"])||"OFF").toUpperCase()==="ON"?"ON":"OFF");
+  document.getElementById("nodeCount").textContent=String(nodes.length);
+  document.getElementById("onlineCount").textContent=onlineN+" online";
+  renderNodes(nodes);
+}
+function updatePump(state){
+  const sw=document.getElementById("pumpSwitch"); const on=state==="ON";
+  sw.setAttribute("aria-checked",on?"true":"false"); sw.disabled=!selectedMaster;
+  const b=document.getElementById("pumpBadge"); b.textContent=on?"ON":"OFF"; b.className="badge "+(on?"b-ok":"b-bad");
+  document.getElementById("pumpHeadline").textContent=on?"Running":"Standby";
+}
+function valveState(v){ if(v===true||v===1) return "OPEN"; if(v===false||v===0) return "CLOSED"; const s=String(v??"").toUpperCase(); if(s==="OPEN"||s==="ON")return "OPEN"; if(s==="CLOSED"||s==="OFF")return "CLOSED"; return "UNKNOWN"; }
+function renderNodes(nodes){
+  const c=document.getElementById("nodesContainer"); c.innerHTML="";
+  const q=searchQ.trim().toLowerCase(); const filtered=nodes.filter(n=>!q||String(n.id).toLowerCase().includes(q));
+  if(filtered.length===0){ const e=el("div","empty"); e.innerHTML="<h3>"+(selectedMaster?"No Customer Nodes":"Waiting for Master Telemetry")+"</h3><p>"+(selectedMaster?"No LoRa customer nodes have reported for this place yet.":"Register a customer place as admin, then wait for telemetry.")+"</p>"; c.appendChild(e); return; }
+  filtered.forEach(node=>{
+    const card=el("article","card node"); const online=node.online===true||node.online===1||String(node.online).toLowerCase()==="true";
+    const head=el("div","node-head"); head.appendChild(el("div",null,"")); const t=el("div"); t.innerHTML="<h3 class='node-title'>Node "+escapeHtml(node.id)+"</h3><div style='color:var(--muted);font-size:12px'>Master: "+escapeHtml(selectedMaster||"--")+"</div>"; head.appendChild(t); head.appendChild(el("span","badge "+(online?"b-ok":"b-bad"),online?"ONLINE":"OFFLINE")); card.appendChild(head);
+    const tele=el("div","tele");
+    const cells=[["Flow Rate",fmt(pick(node,["flow","flow_rate"]),2)+" L/min"],["Total Water",fmt(pick(node,["total","volume_total"]),2)+" L"],["Soil Moisture 1",fmt(pick(node,["m1","moisture1"]),0)+" %"],["Soil Moisture 2",fmt(pick(node,["m2","moisture2"]),0)+" %"],["Temperature",fmt(pick(node,["temp","temperature"]),1)+" °C"],["Humidity",fmt(pick(node,["hum","humidity"]),1)+" %"],["LoRa RSSI",fmt(node.rssi,0)+" dBm"],["Node Identifier",node.id]];
+    cells.forEach(([l,v])=>{ const d=el("div"); const s=el("small",null,l); const b=el("b",null,v); d.append(s,b); tele.appendChild(d); });
+    card.appendChild(tele);
+    const panel=el("div"); panel.innerHTML="<div style='font-size:12px;font-weight:700;color:var(--muted);margin-bottom:8px'>Zone Valve Control</div>";
+    [["Valve 1","valve1","open1","close1"],["Valve 2","valve2","open2","close2"]].forEach(([title,key,oa,ca])=>{
+      const st=valveState(node[key]); const row=el("div","valve-row");
+      const left=el("div"); left.appendChild(el("b",null,title+" ")); left.appendChild(el("span","badge "+(st==="OPEN"?"b-ok":st==="CLOSED"?"b-bad":"b-warn"),st)); row.appendChild(left);
+      const sw=el("button","switch"); sw.setAttribute("role","switch"); sw.setAttribute("aria-checked",st==="OPEN"?"true":"false"); sw.innerHTML="<i></i>"; sw.onclick=()=>valveCommand(node.id, st==="OPEN"?ca:oa); row.appendChild(sw); panel.appendChild(row);
+    });
+    const bulk=el("div"); bulk.style.cssText="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px";
+    const ob=el("button","btn btn-p btn-sm","Open Both"); ob.onclick=()=>valveCommand(node.id,"open");
+    const cb=el("button","btn btn-o btn-sm","Close Both"); cb.onclick=()=>valveCommand(node.id,"close");
+    bulk.append(ob,cb); panel.appendChild(bulk); card.appendChild(panel); c.appendChild(card);
+  });
+}
+function valveCommand(nodeId,action){
+  if(!NODE_RE.test(String(nodeId)) return;
+  if(action==="open"){ openConfirm("Open Both Valves?","Open BOTH Valve 1 and Valve 2 on Node "+nodeId+"?",()=>{ if(sendCmd({node:nodeId,action,masterId:selectedMaster})) toast("Open-both command sent."); }); return; }
+  if(sendCmd({node:nodeId,action,masterId:selectedMaster})) toast("Valve command sent.");
+}
+
+// ---------- EVENTS ----------
+document.getElementById("loginForm").addEventListener("submit",e=>{ e.preventDefault(); const u=document.getElementById("username").value, p=document.getElementById("password").value; const _lr=doLogin(u,p); if(_lr===true){ document.getElementById("loginMessage").style.display="none"; document.getElementById("password").value=""; showApp(); } else if(_lr!=="blocked") showLoginErr("Invalid username or password."); });
+document.getElementById("logoutBtn").addEventListener("click",logout);
+document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
+document.getElementById("masterSelect").addEventListener("change",e=>{ if(currentUser?.role==="customer") return; selectedMaster=e.target.value; renderView(); });
+document.getElementById("pumpSwitch").addEventListener("click",function(){ const on=this.getAttribute("aria-checked")==="true"; const next=!on; if(next){ openConfirm("Start Main Pump?","Start the main pump for this place?",()=>{ if(sendCmd({pump:"on",masterId:selectedMaster})) toast("Start command sent."); }); } else { if(sendCmd({pump:"off",masterId:selectedMaster})) toast("Stop command sent."); } });
+document.getElementById("nodeSearch").addEventListener("input",e=>{ searchQ=e.target.value||""; renderView(); });
+document.getElementById("registerForm").addEventListener("submit",registerPlace);
+document.getElementById("showRegisterBtn").addEventListener("click",()=>{ document.getElementById("registerDialog").classList.add("open"); });
+document.getElementById("showVerifyBtn").addEventListener("click",()=>{ document.getElementById("pinDialog").classList.add("open"); });
+document.getElementById("customerRegisterForm").addEventListener("submit",customerRegister);
+document.getElementById("verifyPinBtn").addEventListener("click",verifyPin);
+document.getElementById("resendPinBtn").addEventListener("click",resendPin);
+document.getElementById("autoApproveToggle").addEventListener("change",e=>{ settings.autoApproveAfterPin=e.target.checked; saveSettings(); renderPendingTable(); toast(settings.autoApproveAfterPin?"Auto-approve ON: correct PIN = instant access.":"Auto-approve OFF: PIN verified customers wait for admin approval."); });
+document.getElementById("fillExampleBtn").addEventListener("click",()=>{ document.getElementById("regPlace").value="Moses Farm - Kitale"; document.getElementById("regUser").value="moses"; document.getElementById("regPass").value="farm1234"; document.getElementById("regMaster").value="KE001"; document.getElementById("regTopic").value="aquasense/KE001/live"; document.getElementById("regNotes").value="Kitale"; });
+setInterval(()=>{ if(document.getElementById("mainApp").style.display!=="none") renderView(); },5000);
+
+// ---------- INIT ----------
+loadPlaces();
+if(restoreSession()){ showApp(); }
+})();
+</script>
+</body>
+</html>
