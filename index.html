@@ -124,10 +124,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <p class="meta" style="margin-bottom:12px">Only admin sees this page. Customers can now register themselves — you approve them, or turn on auto-approve after PIN.</p>
       <div class="card" style="padding:14px 16px;margin-bottom:16px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
         <div><b>Approval mode</b><div style="color:var(--muted);font-size:12px" id="approvalModeText"></div></div>
-        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="autoApproveToggle"> Auto-approve after correct phone PIN <span class="badge b-info">ON = no admin click needed</span></label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;font-weight:600;cursor:pointer"><input type="checkbox" id="autoApproveToggle"> Auto-approve after correct phone PIN</label>
       </div>
       <div class="card" style="padding:0;overflow:hidden;margin-bottom:16px">
-        <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><h2>⏳ Waiting For Approval</h2><span id="pendingCountBadge" class="badge b-warn">0 pending</span></div>
+        <div style="padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between"><h2>Waiting For Approval</h2><span id="pendingCountBadge" class="badge b-warn">0 pending</span></div>
         <div style="overflow:auto"><table><thead><tr><th>Farm / Customer</th><th>Phone</th><th>Master / Topic</th><th>Status</th><th></th></tr></thead><tbody id="pendingTable"></tbody></table></div>
       </div>
       <div class="admin-grid">
@@ -177,12 +177,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div class="field full"><label class="label">Location / Notes</label><input class="input" id="crNotes" placeholder="e.g. Kitale, 2 acres"></div>
     </div>
     <div id="crError" class="err"></div>
-    <button class="btn btn-p" style="width:100%;margin-top:10px" type="submit">Register & Send PIN to My Phone</button>
-    <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" onclick="document.getElementById('registerDialog').classList.remove('open')">Cancel</button>
+    <button class="btn btn-p" style="width:100%;margin-top:10px" type="submit">Register &amp; Send PIN to My Phone</button>
+    <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" id="closeRegisterBtn">Cancel</button>
   </form>
 </div></div>
-
-<!-- PIN VERIFICATION -->
 <div id="pinDialog" class="dialog"><div class="dialog-panel">
   <h2>Enter Phone PIN</h2><p style="color:var(--muted);font-size:13px;margin:8px 0 14px" id="pinDesc">We sent a 6-digit PIN to your phone. Enter it to verify your number.</p>
   <label class="label">Username</label><input class="input" id="pinUser" placeholder="Your registered username" style="margin-bottom:10px">
@@ -193,10 +191,9 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
     <button class="btn btn-o" type="button" id="resendPinBtn">Resend PIN</button>
     <button class="btn btn-p" type="button" id="verifyPinBtn">Verify PIN</button>
   </div>
-  <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" onclick="document.getElementById('pinDialog').classList.remove('open')">Close</button>
+  <button class="btn btn-o" style="width:100%;margin-top:8px" type="button" id="closePinBtn">Close</button>
   <p class="hint" id="pinDemoHint" style="margin-top:10px"></p>
 </div></div>
-
 <div id="confirmDialog" class="dialog"><div class="dialog-panel"><h2 id="confirmTitle">Confirm</h2><p id="confirmDesc" style="color:var(--muted);font-size:13px;margin:8px 0 18px"></p><div style="display:flex;justify-content:flex-end;gap:8px"><button id="confirmCancel" class="btn btn-o" type="button">Cancel</button><button id="confirmOk" class="btn btn-p" type="button">Confirm</button></div></div></div>
 <div id="toastRegion" class="toast-region"></div>
 
@@ -205,7 +202,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 "use strict";
 const MQTT_BROKER="wss://broker.hivemq.com:8884/mqtt";
 const PLACES_KEY="aquasense_places_v2"; const SETTINGS_KEY="aquasense_settings_v1"; let settings={autoApproveAfterPin:true}; try{ settings=Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}")); }catch(e){} function saveSettings(){ try{localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));}catch(e){} }
-function sendPinToPhone(phone, pin, username){ /* REAL SMS PLUG-IN: replace this with Africa's Talking / Twilio / Vonage API call from your backend. This demo stores the PIN and shows it to the admin + in the PIN dialog for testing because GitHub Pages has no server to send SMS. */ console.log("PIN for "+username+" to "+phone+": "+pin); return true; }
+function sendPinToPhone(phone,pin,username){ console.log("PIN for "+username+" to "+phone+": "+pin); return true; }
 function genPin(){ return String(Math.floor(100000 + Math.random()*900000)); } const SESSION_KEY="aquasense_auth_v2";
 const ADMIN_USER="aquasense", ADMIN_PASS="irrigation2026";
 const NODE_RE=/^[A-Za-z0-9_-]{1,8}$/, MASTER_RE=/^[A-Za-z0-9_-]{1,32}$/;
@@ -216,7 +213,7 @@ function loadPlaces(){ try{ places=JSON.parse(localStorage.getItem(PLACES_KEY)||
 function savePlaces(){ try{localStorage.setItem(PLACES_KEY,JSON.stringify(places))}catch(e){} }
 function topicCfg(p){ const base=p.liveTopic.endsWith("/live")?p.liveTopic.slice(0,-5):p.liveTopic; return {live:p.liveTopic, cmd:base+"/cmd", status:base+"/status"}; }
 function getVisiblePlaces(){ if(!currentUser) return []; if(currentUser.role==="admin") return places.filter(p=>p.status==="approved"||!p.status); return places.filter(p=>p.username===currentUser.username && (p.status==="approved"||!p.status)); }
-function statusLabel(p){ if(p.status==="pending_pin") return "Waiting: phone PIN not verified"; if(p.status==="pending_admin") return "Waiting: admin approval"; if(p.status==="rejected") return "Rejected"; return "Approved"; }
+function statusLabel(p){ if(p.status==="pending_pin") return "Waiting: phone PIN"; if(p.status==="pending_admin") return "Waiting: admin approval"; if(p.status==="rejected") return "Rejected"; return "Approved"; }
 function getPlaceByMaster(m){ return places.find(p=>p.masterId===m); }
 
 // ---------- HELPERS ----------
@@ -238,7 +235,7 @@ function doLogin(u,p){
     const place=places.find(x=>x.username===u);
     if(!place || place.password!==p) return false;
     if(place.status==="pending_pin"){ showLoginErr("Your phone is not verified yet. Click 'Enter Phone PIN' and enter the PIN sent to "+(place.phone||"your phone")+"."); return "blocked"; }
-    if(place.status==="pending_admin"){ showLoginErr("Your farm is registered and phone verified. Waiting for admin approval. Please try again later."); return "blocked"; }
+    if(place.status==="pending_admin"){ showLoginErr("Your farm is registered and phone verified. Waiting for admin approval."); return "blocked"; }
     if(place.status==="rejected"){ showLoginErr("Your registration was rejected by admin. Contact admin."); return "blocked"; }
     currentUser={username:u,role:"customer",placeName:place.placeName,masterId:place.masterId};
   }
@@ -289,7 +286,7 @@ function registerPlace(e){
   if(places.some(p=>p.masterId===masterId)) return fail("Master '"+masterId+"' is already registered. Use a different Master ID.");
   if(places.some(p=>p.liveTopic===liveTopic)) return fail("Topic '"+liveTopic+"' is already used by another place.");
   places.push({id:Date.now().toString(36),placeName,username,password,masterId,liveTopic,notes,createdAt:new Date().toISOString(),status:"approved",phone:"",pinVerified:true,approvedBy:"admin"});
-  savePlaces(); renderMasterSelect(); renderPlacesTable(); renderPendingTable();
+  savePlaces(); renderMasterSelect(); renderPlacesTable();
   document.getElementById("registerForm").reset();
   toast("Registered '"+placeName+"' — customer can now log in with "+username, true);
 }
@@ -297,7 +294,7 @@ function renderPendingTable(){
   const tb=document.getElementById("pendingTable"); if(!tb) return; tb.innerHTML="";
   const pend=places.filter(p=>p.status==="pending_pin"||p.status==="pending_admin");
   document.getElementById("pendingCountBadge").textContent=pend.length+" pending";
-  document.getElementById("approvalModeText").textContent=settings.autoApproveAfterPin ? "Auto-approve is ON: correct PIN = instant access, no admin click needed." : "Auto-approve is OFF: correct PIN → waits here for admin to Approve.";
+  document.getElementById("approvalModeText").textContent=settings.autoApproveAfterPin ? "Auto-approve ON: correct PIN = instant access." : "Auto-approve OFF: correct PIN goes here for admin to Approve.";
   const tgl=document.getElementById("autoApproveToggle"); if(tgl) tgl.checked=!!settings.autoApproveAfterPin;
   if(pend.length===0){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=5; td.textContent="No pending registrations."; td.style.color="var(--muted)"; tr.appendChild(td); tb.appendChild(tr); return; }
   pend.forEach(p=>{
@@ -307,10 +304,10 @@ function renderPendingTable(){
     const c3=el("td"); c3.innerHTML="<b>"+escapeHtml(p.masterId)+"</b><br><span style='color:var(--muted);font-size:11px'>"+escapeHtml(p.liveTopic)+"</span>"; tr.appendChild(c3);
     const c4=el("td"); c4.appendChild(el("span","badge "+(p.status==="pending_pin"?"b-warn":"b-info"), statusLabel(p))); tr.appendChild(c4);
     const c5=el("td"); c5.style.whiteSpace="nowrap";
-    const ap=el("button","btn btn-p btn-sm","Approve"); ap.disabled=p.status==="pending_pin"; ap.title=p.status==="pending_pin"?"Customer must verify PIN first":"Approve this farm"; ap.onclick=()=>{ p.status="approved"; savePlaces(); renderMasterSelect(); renderPlacesTable(); renderPendingTable(); toast("Approved '"+p.placeName+"' — they can now log in.",true); };
-    const rj=el("button","btn btn-danger btn-sm","Reject"); rj.onclick=()=>{ openConfirm("Reject this farm?","Reject '"+p.placeName+"' (@"+p.username+")? They will not be able to log in.",()=>{ p.status="rejected"; savePlaces(); renderPendingTable(); renderPlacesTable(); toast("Rejected '"+p.placeName+"'."); }); };
-    const showPin=el("button","btn btn-o btn-sm","Show PIN"); showPin.onclick=()=>{ alert("Demo PIN for "+p.username+" ("+p.phone+"):\n\n"+(p.pin||"—")+"\n\nIn production this is sent by SMS only, not shown here."); };
-    c5.append(ap,rj,showPin); tr.appendChild(c5); tb.appendChild(tr);
+    const ap=el("button","btn btn-p btn-sm","Approve"); ap.disabled=p.status==="pending_pin"; ap.onclick=()=>{ p.status="approved"; savePlaces(); renderMasterSelect(); renderPlacesTable(); renderPendingTable(); toast("Approved '"+p.placeName+"' - they can now log in.",true); };
+    const rj=el("button","btn btn-danger btn-sm","Reject"); rj.onclick=()=>{ openConfirm("Reject this farm?","Reject '"+p.placeName+"' (@"+p.username+")?",()=>{ p.status="rejected"; savePlaces(); renderPendingTable(); renderPlacesTable(); toast("Rejected '"+p.placeName+"'."); }); };
+    const sp=el("button","btn btn-o btn-sm","Show PIN"); sp.onclick=()=>{ alert("Demo PIN for "+p.username+" ("+p.phone+"):\n\n"+(p.pin||"-")+"\n\nIn production this is sent by SMS only."); };
+    c5.append(ap,rj,sp); tr.appendChild(c5); tb.appendChild(tr);
   });
 }
 function customerRegister(e){
@@ -325,43 +322,40 @@ function customerRegister(e){
   if(places.some(p=>p.masterId===masterId)) return fail("Master '"+masterId+"' is already registered.");
   if(places.some(p=>p.liveTopic===liveTopic)) return fail("Topic '"+liveTopic+"' is already used.");
   const pin=genPin();
-  places.push({id:Date.now().toString(36),placeName,username,password,phone,masterId,liveTopic,notes,createdAt:new Date().toISOString(),status:"pending_pin",pin, pinVerified:false});
+  places.push({id:Date.now().toString(36),placeName,username,password,phone,masterId,liveTopic,notes,createdAt:new Date().toISOString(),status:"pending_pin",pin,pinVerified:false});
   savePlaces(); renderPendingTable(); sendPinToPhone(phone,pin,username);
   document.getElementById("customerRegisterForm").reset(); document.getElementById("registerDialog").classList.remove("open");
   document.getElementById("pinUser").value=username; document.getElementById("pinDesc").textContent="We sent a 6-digit PIN to "+phone+". Enter it to verify your number.";
-  document.getElementById("pinDemoHint").textContent="DEMO MODE (no real SMS yet): your PIN is "+pin+" — in production it comes only by SMS. Admin can also see it in Pending → Show PIN.";
+  document.getElementById("pinDemoHint").textContent="DEMO MODE (no real SMS yet): your PIN is "+pin+" - in production it comes only by SMS. Admin can also see it in Pending - Show PIN.";
   document.getElementById("pinError").style.display="none"; document.getElementById("pinSuccess").style.display="none";
-  document.getElementById("pinDialog").classList.add("open");
-  toast("Registered! PIN sent to "+phone);
+  document.getElementById("pinDialog").classList.add("open"); toast("Registered! PIN sent to "+phone);
 }
 function verifyPin(){
   const username=document.getElementById("pinUser").value.trim(), code=document.getElementById("pinCode").value.trim();
   const err=document.getElementById("pinError"), ok=document.getElementById("pinSuccess"); err.style.display="none"; ok.style.display="none";
-  const p=places.find(x=>x.username===username); if(!p) return (err.textContent="No registration found for that username.", err.style.display="block");
-  if(p.status==="approved") return (ok.textContent="Already approved — you can log in now.", ok.style.display="block");
-  if(p.status==="rejected") return (err.textContent="This registration was rejected by admin.", err.style.display="block");
-  if(code!==p.pin) return (err.textContent="Wrong PIN. Check the SMS and try again, or tap Resend PIN.", err.style.display="block");
-  p.pinVerified=true; p.pin=""; // clear after use
-  if(settings.autoApproveAfterPin){ p.status="approved"; savePlaces(); renderPendingTable(); renderPlacesTable(); renderMasterSelect(); ok.textContent="✅ Phone verified + AUTO-APPROVED! You can now log in with your username and password."; }
-  else { p.status="pending_admin"; savePlaces(); renderPendingTable(); ok.textContent="✅ Phone verified! Now waiting for admin approval. Try logging in after admin approves you."; }
+  const p=places.find(x=>x.username===username);
+  if(!p){ err.textContent="No registration found for that username."; err.style.display="block"; return; }
+  if(p.status==="approved"){ ok.textContent="Already approved - you can log in now."; ok.style.display="block"; return; }
+  if(p.status==="rejected"){ err.textContent="This registration was rejected by admin."; err.style.display="block"; return; }
+  if(code!==p.pin){ err.textContent="Wrong PIN. Check the SMS and try again, or tap Resend PIN."; err.style.display="block"; return; }
+  p.pinVerified=true; p.pin="";
+  if(settings.autoApproveAfterPin){ p.status="approved"; savePlaces(); renderPendingTable(); renderPlacesTable(); renderMasterSelect(); ok.textContent="Phone verified + AUTO-APPROVED! You can now log in."; }
+  else { p.status="pending_admin"; savePlaces(); renderPendingTable(); ok.textContent="Phone verified! Now waiting for admin approval."; }
   ok.style.display="block"; toast("Phone verified.",true);
 }
 function resendPin(){
   const username=document.getElementById("pinUser").value.trim(); const p=places.find(x=>x.username===username);
   const err=document.getElementById("pinError"); err.style.display="none";
-  if(!p) return (err.textContent="Enter your registered username first.", err.style.display="block");
-  if(p.status==="approved") return (err.textContent="Already approved — just log in.", err.style.display="block");
+  if(!p){ err.textContent="Enter your registered username first."; err.style.display="block"; return; }
+  if(p.status==="approved"){ err.textContent="Already approved - just log in."; err.style.display="block"; return; }
   const pin=genPin(); p.pin=pin; p.pinVerified=false; if(p.status==="pending_admin") p.status="pending_pin"; savePlaces(); renderPendingTable(); sendPinToPhone(p.phone,pin,p.username);
-  document.getElementById("pinDemoHint").textContent="DEMO MODE: new PIN is "+pin;
-  toast("New PIN sent to "+(p.phone||"your phone"));
+  document.getElementById("pinDemoHint").textContent="DEMO MODE: new PIN is "+pin; toast("New PIN sent to "+(p.phone||"your phone"));
 }
 function renderPlacesTable(){
   const tbody=document.getElementById("placesTable"); tbody.innerHTML="";
-  document.getElementById("placeCountBadge").textContent=places.length+" places";
-  const approved=places.filter(p=>p.status==="approved"||!p.status);
-  document.getElementById("placeCountBadge").textContent=approved.length+" places";
-  if(approved.length===0){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=5; td.textContent="No customer places yet. Register the first place on the left."; td.style.color="var(--muted)"; tr.appendChild(td); tbody.appendChild(tr); return; }
-  approved.forEach(p=>{
+  const approvedList=places.filter(p=>p.status==="approved"||!p.status); document.getElementById("placeCountBadge").textContent=approvedList.length+" places";
+  if(approvedList.length===0){ const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=5; td.textContent="No customer places yet. Register the first place on the left."; td.style.color="var(--muted)"; tr.appendChild(td); tbody.appendChild(tr); return; }
+  approvedList.forEach(p=>{
     const tr=document.createElement("tr");
     const rec=masters.get(p.masterId); const online=rec && rec.lastAt && (Date.now()-rec.lastAt)<10000 && !rec.offline;
     tr.innerHTML="";
@@ -372,7 +366,7 @@ function renderPlacesTable(){
     const c5=el("td"); c5.style.whiteSpace="nowrap";
     const view=el("button","btn btn-s btn-sm","View"); view.onclick=()=>{ selectedMaster=p.masterId; renderMasterSelect(); showPage("dashboardPage"); renderView(); };
     const pw=el("button","btn btn-o btn-sm","Reset Password"); pw.onclick=()=>{ const np=prompt("New password for "+p.username+" (place: "+p.placeName+")",""); if(np===null) return; if(!np.trim()){toast("Password not changed.",false); return;} p.password=np.trim(); savePlaces(); toast("Password updated for "+p.username,true); };
-    const del=el("button","btn btn-danger btn-sm","Delete"); del.onclick=()=>{ openConfirm("Delete this place?","Remove '"+p.placeName+"' and login '"+p.username+"'? This cannot be undone.",()=>{ places=places.filter(x=>x.id!==p.id); savePlaces(); if(selectedMaster===p.masterId) selectedMaster=places[0]?.masterId||null; renderMasterSelect(); renderPlacesTable(); renderPendingTable(); renderView(); toast("Deleted '"+p.placeName+"'."); }); };
+    const del=el("button","btn btn-danger btn-sm","Delete"); del.onclick=()=>{ openConfirm("Delete this place?","Remove '"+p.placeName+"' and login '"+p.username+"'? This cannot be undone.",()=>{ places=places.filter(x=>x.id!==p.id); savePlaces(); if(selectedMaster===p.masterId) selectedMaster=places[0]?.masterId||null; renderMasterSelect(); renderPlacesTable(); renderView(); toast("Deleted '"+p.placeName+"'."); }); };
     c5.append(view,pw,del); tr.appendChild(c5); tbody.appendChild(tr);
   });
 }
@@ -499,13 +493,13 @@ function renderNodes(nodes){
   });
 }
 function valveCommand(nodeId,action){
-  if(!NODE_RE.test(String(nodeId)) return;
+  if(!NODE_RE.test(String(nodeId))) return;
   if(action==="open"){ openConfirm("Open Both Valves?","Open BOTH Valve 1 and Valve 2 on Node "+nodeId+"?",()=>{ if(sendCmd({node:nodeId,action,masterId:selectedMaster})) toast("Open-both command sent."); }); return; }
   if(sendCmd({node:nodeId,action,masterId:selectedMaster})) toast("Valve command sent.");
 }
 
 // ---------- EVENTS ----------
-document.getElementById("loginForm").addEventListener("submit",e=>{ e.preventDefault(); const u=document.getElementById("username").value, p=document.getElementById("password").value; const _lr=doLogin(u,p); if(_lr===true){ document.getElementById("loginMessage").style.display="none"; document.getElementById("password").value=""; showApp(); } else if(_lr!=="blocked") showLoginErr("Invalid username or password."); });
+document.getElementById("loginForm").addEventListener("submit",e=>{ e.preventDefault(); const u=document.getElementById("username").value, p=document.getElementById("password").value; const r=doLogin(u,p); if(r===true){ document.getElementById("loginMessage").style.display="none"; document.getElementById("password").value=""; showApp(); } else if(r!=="blocked") showLoginErr("Invalid username or password."); });
 document.getElementById("logoutBtn").addEventListener("click",logout);
 document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>showPage(b.dataset.page)));
 document.getElementById("masterSelect").addEventListener("change",e=>{ if(currentUser?.role==="customer") return; selectedMaster=e.target.value; renderView(); });
@@ -514,6 +508,8 @@ document.getElementById("nodeSearch").addEventListener("input",e=>{ searchQ=e.ta
 document.getElementById("registerForm").addEventListener("submit",registerPlace);
 document.getElementById("showRegisterBtn").addEventListener("click",()=>{ document.getElementById("registerDialog").classList.add("open"); });
 document.getElementById("showVerifyBtn").addEventListener("click",()=>{ document.getElementById("pinDialog").classList.add("open"); });
+document.getElementById("closeRegisterBtn").addEventListener("click",()=>{ document.getElementById("registerDialog").classList.remove("open"); });
+document.getElementById("closePinBtn").addEventListener("click",()=>{ document.getElementById("pinDialog").classList.remove("open"); });
 document.getElementById("customerRegisterForm").addEventListener("submit",customerRegister);
 document.getElementById("verifyPinBtn").addEventListener("click",verifyPin);
 document.getElementById("resendPinBtn").addEventListener("click",resendPin);
