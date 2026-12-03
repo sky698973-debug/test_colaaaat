@@ -44,7 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
   <div class="card login-card">
     <div style="display:flex;gap:12px;align-items:center;margin-bottom:22px">
       <div class="brand-mark">💧</div>
-      <div><h1 style="font-size:20px">AquaSense</h1></div>
+      <div><h1 style="font-size:20px">AquaSense</h1><span style="font-size:10px;color:#94a3b8">v3.1 • LOGIN FIX</span></div>
     </div>
     <form id="loginForm">
       <div class="field"><label class="label" for="username">Username</label><input class="input" id="username" autocomplete="username" placeholder="Enter username" required></div>
@@ -54,6 +54,8 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
         <button class="btn btn-o" type="button" id="showRegisterBtn">Register New Farm</button>
         <button class="btn btn-o" type="button" id="showVerifyBtn">Enter Phone PIN</button>
+      </div>
+      <div style="text-align:center;margin-top:12px"><button type="button" id="clearLoginBtn" style="background:none;border:none;color:#94a3b8;font-size:11px;cursor:pointer;text-decoration:underline">Having trouble? Clear saved login &amp; reload</button></div>
       </div>
     </form>
   </div>
@@ -233,13 +235,16 @@ async function sendPinToPhone(phone,pin,username){
   console.log("DEMO PIN for "+username+" to "+phone+": "+pin); return "demo";
 }
 function restoreSession(){
-  try{ const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); if(!s||s.exp<Date.now()) return false;
+  try{ const s=JSON.parse(localStorage.getItem(SESSION_KEY)||"null"); if(!s||s.exp<Date.now()){ try{localStorage.removeItem(SESSION_KEY);}catch(e){} return false; }
     if(s.username===ADMIN_USER) currentUser={username:s.username,role:"admin",placeName:"All Places"};
-    else{ const pl=places.find(x=>x.username===s.username); if(!pl) return false; currentUser={username:s.username,role:"customer",placeName:pl.placeName,masterId:pl.masterId}; }
+    else{ const pl=places.find(x=>x.username===s.username); if(!pl) return false; if(pl.status && pl.status!=="approved"){ try{localStorage.removeItem(SESSION_KEY);}catch(e){} return false; } currentUser={username:s.username,role:"customer",placeName:pl.placeName,masterId:pl.masterId}; }
     return true;
   }catch(e){return false}
 }
 function showApp(){
+  try{ return showAppInner(); }catch(e){ console.error("showApp failed",e); alert("Login worked, but dashboard failed to open:\n"+(e&&e.message||e)+"\n\nTap OK, then use Clear saved login and try again."); document.getElementById("loginPage").style.display="flex"; document.getElementById("mainApp").style.display="none"; }
+}
+function showAppInner(){
   document.getElementById("loginPage").style.display="none"; document.getElementById("mainApp").style.display="block";
   const isAdmin=currentUser.role==="admin";
   document.getElementById("adminNavBtn").style.display=isAdmin?"block":"none";
@@ -524,6 +529,8 @@ document.addEventListener("click",e=>{ const btn=e.target.closest&&e.target.clos
 document.getElementById("exitImpersonateBtn").addEventListener("click",exitImpersonate);
 document.getElementById("saveSmsBtn").addEventListener("click",()=>{ settings.smsUsername=document.getElementById("smsUsername").value.trim(); settings.smsApiKey=document.getElementById("smsApiKey").value.trim(); settings.smsFrom=document.getElementById("smsFrom").value.trim(); saveSettings(); refreshSmsStatus(); toast(settings.smsApiKey?"SMS settings saved — real SMS is now ON.":"SMS settings saved — demo mode (no key).",true); });
 document.getElementById("testSmsBtn").addEventListener("click",async()=>{ const phone=document.getElementById("testPhone").value.trim(); if(!phone){ toast("Enter your phone first, e.g. +254...",false); return; } const pin=genPin(); const r=await sendPinToPhone(phone,pin,"test"); if(r===true) toast("Test SMS sent to "+phone+" — PIN was "+pin,true); else if(r==="demo") toast("Demo mode: save SMS keys first. Test PIN would be "+pin,false); });
+document.getElementById("clearLoginBtn").addEventListener("click",()=>{ try{localStorage.removeItem(SESSION_KEY);}catch(e){} localStorage.removeItem("aquasense_auth_session_v1"); location.reload(); });
+window.addEventListener("error",e=>{ const m=document.getElementById("loginMessage"); if(m && document.getElementById("loginPage").style.display!=="none"){ m.textContent="Page error: "+(e.message||"script error")+". Re-upload the new index.html and hard-refresh (Ctrl+Shift+R)."; m.style.display="block"; } });
 document.getElementById("registerForm").addEventListener("submit",registerPlace);
 document.getElementById("showRegisterBtn").addEventListener("click",()=>{ document.getElementById("registerDialog").classList.add("open"); });
 document.getElementById("showVerifyBtn").addEventListener("click",()=>{ document.getElementById("pinDialog").classList.add("open"); });
@@ -538,7 +545,12 @@ setInterval(()=>{ if(document.getElementById("mainApp").style.display!=="none") 
 
 // ---------- INIT ----------
 loadPlaces();
-if(restoreSession()){ showApp(); }
+try{ if(restoreSession()){ showApp(); } }catch(e){ console.error(e); try{localStorage.removeItem(SESSION_KEY);}catch(_){} }
+// Fallback: if login form somehow lost its handler, re-attach
+try{
+  const lf=document.getElementById("loginForm");
+  lf.addEventListener("submit",e=>{ e.preventDefault(); const u=document.getElementById("username").value, p=document.getElementById("password").value; const r=doLogin(u,p); if(r===true){ document.getElementById("loginMessage").style.display="none"; document.getElementById("password").value=""; showApp(); } else if(r!=="blocked") showLoginErr("Invalid username or password."); });
+}catch(e){}
 })();
 </script>
 </body>
